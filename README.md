@@ -1,6 +1,24 @@
 # Smart Attendance RFID — ESP32
 
+[![Platform](https://img.shields.io/badge/platform-ESP32-informational)](https://www.espressif.com/)
+[![Framework](https://img.shields.io/badge/framework-Arduino%20IDE-00979D?logo=arduino&logoColor=white)](https://www.arduino.cc/)
+[![License](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
+
 Sistem absensi siswa berbasis kartu RFID. Setiap tap kartu akan menampilkan data siswa di LCD, membunyikan buzzer, menyimpan log ke SD card, mengirim data ke Google Sheets, dan memperbarui dashboard Blynk. Dirancang tetap bisa mencatat absensi saat jaringan putus (offline mode).
+
+## Daftar Isi
+
+- [Fitur](#fitur)
+- [Cara Kerja](#cara-kerja)
+- [Kebutuhan Hardware](#kebutuhan-hardware)
+- [Wiring](#wiring)
+- [Library](#library)
+- [Setup](#setup)
+- [Struktur Repository](#struktur-repository)
+- [Keamanan](#keamanan)
+- [Known Limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+- [Lisensi](#lisensi)
 
 ## Fitur
 
@@ -16,6 +34,25 @@ Sistem absensi siswa berbasis kartu RFID. Setiap tap kartu akan menampilkan data
 - Dashboard Blynk: total hadir, status perangkat, nama & status tap terakhir, dan tombol restart.
 - Penghitung total hadir disimpan di NVS (Preferences), tetap ada setelah reboot.
 
+## Cara Kerja
+
+```mermaid
+flowchart TD
+    A([Tap kartu]) --> B{UID terdaftar?}
+    B -- Tidak --> C[Buzzer error + LCD<br/>KARTU TIDAK TERDAFTAR]
+    B -- Ya --> D[Buzzer sukses + LCD<br/>nama / status / jam]
+    D --> E[Log ke SD card]
+    D --> F[Antrian HTTP - FreeRTOS]
+    F --> G[Google Sheets]
+    D --> H[Dashboard Blynk]
+```
+
+1. MFRC522 membaca UID kartu.
+2. UID dicocokkan dengan array `siswa[]`.
+3. Jika cocok: buzzer berbunyi, LCD menampilkan nama/status/jam, log ditulis ke SD, lalu payload dimasukkan ke queue HTTP.
+4. Task HTTP di Core 0 mengirim data ke Google Sheets tanpa memblokir pembacaan kartu berikutnya.
+5. Jika jaringan putus, data tetap tersimpan di SD dan LCD menampilkan `OFFLINE MODE`.
+
 ## Kebutuhan Hardware
 
 | Komponen | Keterangan |
@@ -29,6 +66,8 @@ Sistem absensi siswa berbasis kartu RFID. Setiap tap kartu akan menampilkan data
 | Kabel jumper, breadboard/PCB | — |
 
 ## Wiring
+
+![Diagram wiring](docs/pinout.svg)
 
 ### LCD I2C
 | LCD | ESP32 |
@@ -159,7 +198,12 @@ smart-attendance-rfid/
 ├── secrets.example.h           # contoh konfigurasi (salin ke secrets.h)
 ├── google-apps-script/
 │   └── Code.gs                 # endpoint Google Sheets
+├── docs/
+│   └── pinout.svg              # diagram wiring
+├── .editorconfig
+├── .gitattributes
 ├── .gitignore
+├── LICENSE
 └── README.md
 ```
 
@@ -176,6 +220,18 @@ smart-attendance-rfid/
 - Sketch memakai transport WiFi bawaan Blynk (`BlynkSimpleEsp32`). Jika perangkat hanya memakai Ethernet LAN8720, dashboard Blynk bisa tetap offline; data absensi tetap terkirim ke Google Sheets. Untuk Blynk via Ethernet, gunakan library/transport Ethernet yang sesuai.
 - `totalHadir` menghitung jumlah tap, bukan jumlah siswa unik per hari. Reset manual lewat Preferences jika diperlukan.
 - NTP membutuhkan akses internet. Tanpa internet, jam akan menampilkan `00:00:00` dan log tetap tersimpan di SD.
+
+## Troubleshooting
+
+| Gejala | Kemungkinan penyebab | Solusi |
+|---|---|---|
+| LCD kosong / hanya backlight | Alamat I2C salah atau SDA/SCL tertukar | Scan alamat I2C, sesuaikan `0x27` di sketch |
+| `SD FAIL` saat boot | Kartu belum FAT32 atau GPIO 12 menarik pin strapping | Format FAT32, lepas kartu saat boot, atau pindahkan `SD_CS` |
+| Kartu selalu "TIDAK TERDAFTAR" | UID di array tidak sama (leading zero / huruf besar) | Cocokkan dengan output `UID : ...` di Serial Monitor |
+| Jam selalu `00:00:00` | NTP belum sinkron / tidak ada internet | Cek kabel Ethernet dan status `ETH ONLINE` |
+| Data tidak masuk Google Sheets | URL salah atau deployment bukan "Anyone" | Buka `GAS_URL` di browser, pastikan membalas `OK`, lalu deploy ulang |
+| Ethernet tidak mendapat IP | PHY address / clock LAN8720 salah | Cek wiring MDC/MDIO dan `ETH_ADDR` |
+| Blynk offline padahal internet jalan | Blynk memakai transport WiFi | Lihat [Known Limitations](#known-limitations) |
 
 ## Lisensi
 
