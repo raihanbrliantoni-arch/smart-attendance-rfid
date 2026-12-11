@@ -179,4 +179,4 @@ smart-attendance-rfid/
 
 ## Lisensi
 
-Belum ditentukan. Tambahkan file `LICENSE` (mis. MIT) jika repo ini akan dipublikasikan.
+[MIT](LICENSE)
