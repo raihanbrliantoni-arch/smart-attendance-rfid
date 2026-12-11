@@ -1,0 +1,19 @@
+# Kredensial lokal (jangan pernah di-commit)
+secrets.h
+
+# Build Arduino/PlatformIO
+build/
+.pio/
+.pioenvs/
+.piolibdeps/
+*.bin
+*.elf
+*.map
+*.hex
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+desktop.ini
